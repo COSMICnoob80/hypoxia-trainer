@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypoxia Trainer — Rapid Decompression at FL350</title>
+<style>
+  :root{
+    --bg:#05070a; --panel:#0b1016; --line:#1b2733;
+    --grn:#7CFFB2; --amb:#FFB347; --red:#FF4D4D; --dim:#5b7286; --txt:#d7e3ec;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%, #0d1620 0%, var(--bg) 60%);
+    color:var(--txt); font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    display:flex; align-items:center; justify-content:center; padding:18px;
+    transition:filter .25s linear;
+  }
+  #tunnel{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
+    background:radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 25%, rgba(0,0,0,.85) 78%);}
+  .wrap{width:min(940px,100%);z-index:2}
+  header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+  h1{font-size:15px;letter-spacing:.16em;margin:0;color:var(--grn);font-weight:600}
+  .sub{font-size:11px;color:var(--dim);letter-spacing:.08em}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .lbl{font-size:10px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;margin-bottom:6px}
+  .big{font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+  .unit{font-size:13px;color:var(--dim);margin-left:6px}
+  .tape{height:150px;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#070b10;margin-top:10px}
+  .tape .mark{position:absolute;left:0;right:0;height:1px;background:#131f2a}
+  .tape .mark span{position:absolute;right:6px;top:-7px;font-size:9px;color:#33465a}
+  #needle{position:absolute;left:0;right:0;height:2px;background:var(--grn);box-shadow:0 0 12px var(--grn);transition:top .1s linear}
+  #needle.amber{background:var(--amb);box-shadow:0 0 12px var(--amb)}
+  #needle.red{background:var(--red);box-shadow:0 0 12px var(--red)}
+  .bar{height:12px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#070b10;margin-top:8px}
+  .bar>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--red),var(--amb),var(--grn));transition:width .1s linear}
+  .row{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:6px;letter-spacing:.08em}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  button{
+    font-family:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    padding:14px 10px;border-radius:8px;cursor:pointer;border:1px solid var(--line);
+    background:#0f1720;color:var(--txt);transition:.15s;
+  }
+  button:hover:not(:disabled){border-color:var(--grn);color:var(--grn)}
+  button:disabled{opacity:.32;cursor:not-allowed}
+  button.primary{border-color:#2a6b4b;color:var(--grn);background:#0b1a13}
+  button.warn{border-color:#6b3a2a;color:var(--amb);background:#1a120b}
+  .log{margin-top:14px;font-size:11px;line-height:1.75;color:var(--dim);max-height:132px;overflow:auto}
+  .log b{color:var(--txt);font-weight:500}
+  .test{margin-top:14px;border:1px dashed var(--line);border-radius:8px;padding:12px;text-align:center;font-size:11px;color:var(--dim);letter-spacing:.1em;min-height:44px}
+  .test.hot{border-color:var(--grn);color:var(--grn);background:#08170f}
+  .verdict{margin-top:14px;padding:12px;border-radius:8px;border:1px solid var(--line);font-size:12px;line-height:1.6;display:none}
+  .verdict.show{display:block}
+  .verdict.good{border-color:#2a6b4b;background:#08170f}
+  .verdict.bad{border-color:#6b2a2a;background:#170b0b}
+  details{margin-top:16px;font-size:11px;color:var(--dim)}
+  details summary{cursor:pointer;letter-spacing:.1em;text-transform:uppercase;color:var(--amb)}
+  details table{width:100%;border-collapse:collapse;margin-top:10px}
+  details td{padding:4px 6px;border-bottom:1px solid var(--line);font-size:11px}
+  details td:last-child{text-align:right;color:var(--txt)}
+  .badge{position:fixed;top:10px;right:12px;font-size:10px;letter-spacing:.14em;color:var(--dim);z-index:5}
+  #endcard{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(3,5,8,.55);opacity:0;pointer-events:none;transition:opacity .6s ease;z-index:9;padding:20px}
+  #endcard.show{opacity:1;pointer-events:auto}
+  #endcard .card{max-width:470px;background:#0b1016;border:1px solid #6b2a2a;border-radius:12px;
+    padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.8)}
+  #endcard h2{margin:0 0 12px;font-size:16px;letter-spacing:.22em;color:var(--red);font-weight:600}
+  #endcard p{margin:0 0 18px;font-size:12px;line-height:1.85;color:var(--txt)}
+</style>
+</head>
+<body>
+<div id="tunnel"></div>
+<div class="badge">SIMULATED TIME ×3</div>
+<div id="stage">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>HYPX · RAPID DECOMPRESSION</h1>
+      <div class="sub">FL350 · BOEING 737 CLASS · TIME OF USEFUL CONSCIOUSNESS</div>
+    </div>
+    <div class="sub" id="clock">00:00</div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="lbl">Cabin altitude</div>
+      <div><span class="big" id="alt">8,000</span><span class="unit">ft</span></div>
+      <div class="tape" id="tape"><div id="needle" style="top:88%"></div></div>
+    </div>
+
+    <div class="panel">
+      <div class="lbl">Time of useful consciousness remaining</div>
+      <div><span class="big" id="tuc">--</span><span class="unit">sec</span></div>
+      <div class="bar"><i id="tucbar"></i></div>
+      <div class="row"><span id="stateLabel">STANDBY</span><span id="o2label">O₂ OFF</span></div>
+
+      <div class="btns">
+        <button id="btnStart" class="primary">Start flight</button>
+        <button id="btnMask" class="warn" disabled>Don mask (O)</button>
+        <button id="btnDesc" disabled>Emergency descent (D)</button>
+        <button id="btnReset" disabled>Reset</button>
+      </div>
+
+      <div class="test" id="test">Cognitive check armed during flight</div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <details>
+    <summary>Flight surgeon notes — the numbers behind this</summary>
+    <p>Time of useful consciousness is the interval between loss of oxygen and the point at which you can no longer take useful protective action. It is not the time to unconsciousness.</p>
+    <table>
+      <tr><td>FL180</td><td>20–30 min</td></tr>
+      <tr><td>FL220</td><td>10 min</td></tr>
+      <tr><td>FL250</td><td>3–5 min</td></tr>
+      <tr><td>FL280</td><td>2.5–3 min</td></tr>
+      <tr><td>FL300</td><td>1.5–2 min</td></tr>
+      <tr><td>FL350</td><td>30–60 sec</td></tr>
+      <tr><td>FL400</td><td>15–20 sec</td></tr>
+      <tr><td>FL430</td><td>9–12 sec</td></tr>
+    </table>
+    <p>Source: FAA Pilot's Handbook of Aeronautical Knowledge, ch. 17 (Aeromedical Factors); FAA AC 61-107. Figures are the standard published ranges, averaged to the midpoint in the simulation.</p>
+    <p>Why the mask comes before the descent: at FL350 you have roughly 45 seconds. A mask takes two. An emergency descent to a breathable cabin altitude takes minutes. Doing them in the wrong order is how crews are lost.</p>
+    <p>This is a teaching aid, not a medical device. It has no regulatory standing and must never be used for flight training or aeromedical certification decisions.</p>
+  </details>
+</div>
+</div>
+
+<div id="endcard">
+  <div class="card">
+    <h2>INCAPACITATED</h2>
+    <p id="endmsg"></p>
+    <button id="btnAgain">Fly again</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const ACCEL = 3;                 // simulated time runs 3x
+  const CRUISE_CABIN = 8000;       // pressurised cabin at FL350
+  const AIRCRAFT_ALT = 35000;
+  const TARGET_CABIN = 10000;      // breathable threshold
+  const DESCENT_FPM = 6500;        // emergency descent rate
+
+  // FAA published TUC ranges -> midpoint seconds
+  const TUC_TABLE = [
+    [43000, 10.5],[40000,17.5],[35000,45],[30000,105],
+    [28000,165],[25000,240],[22000,600],[18000,1500],[10000,1e9]
+  ];
+
+  function tucAt(alt){
+    if(alt <= TARGET_CABIN) return 1e9;
+    for(let i=0;i<TUC_TABLE.length-1;i++){
+      const [aHi,tHi]=TUC_TABLE[i], [aLo,tLo]=TUC_TABLE[i+1];
+      if(alt<=aHi && alt>=aLo){
+        const f=(alt-aLo)/(aHi-aLo);
+        return tLo+(tHi-tLo)*f;
+      }
+    }
+    return 10;
+  }
+
+  const S = {
+    running:false, t:0, cabin:CRUISE_CABIN, aircraft:AIRCRAFT_ALT,
+    load:0, o2:false, descending:false, maskAt:null, maskAlt:null,
+    decAt:null, ended:false, missed:0, checks:0, nextCheck:12, checkOpen:false, checkT:0,
+    real:0, wentHigh:false
+  };
+
+  const $ = id => document.getElementById(id);
+  const STAGE = document.getElementById("stage");
+  const ENDCARD = document.getElementById("endcard");
+  const ENDMSG = document.getElementById("endmsg");
+  const el = {
+    alt:$("alt"), tuc:$("tuc"), tucbar:$("tucbar"), needle:$("needle"), tape:$("tape"),
+    state:$("stateLabel"), o2l:$("o2label"), log:$("log"), clock:$("clock"),
+    test:$("test"), verdict:$("verdict"),
+    start:$("btnStart"), mask:$("btnMask"), desc:$("btnDesc"), reset:$("btnReset"),
+    tunnel:$("tunnel")
+  };
+
+  // altitude tape marks every 5000 ft from 0 to 40000
+  (function buildTape(){
+    for(let a=0;a<=40000;a+=5000){
+      const d=document.createElement("div");
+      d.className="mark";
+      d.style.top=(altToPct(a)*100)+"%";
+      d.innerHTML="<span>"+(a/1000)+"k</span>";
+      el.tape.appendChild(d);
+    }
+  })();
+
+  function altToPct(a){ return 1 - Math.min(1, Math.max(0, a/40000)); }
+
+  function log(msg, ts){
+    const d=document.createElement("div");
+    d.innerHTML="<b>"+String(Math.floor((ts===undefined?S.t:ts))).padStart(3,"0")+"s</b> · "+msg;
+    el.log.appendChild(d);
+    el.log.scrollTop=el.log.scrollHeight;
+  }
+
+  function setState(txt){ el.state.textContent=txt; }
+
+  function reset(){
+    S.running=false; S.t=0; S.cabin=CRUISE_CABIN; S.aircraft=AIRCRAFT_ALT;
+    S.load=0; S.o2=false; S.descending=false; S.maskAt=null; S.maskAlt=null;
+    S.decAt=null; S.ended=false; S.missed=0; S.checks=0; S.nextCheck=12;
+    S.checkOpen=false; S.real=0; S.wentHigh=false;
+    el.log.innerHTML=""; el.verdict.className="verdict"; el.verdict.innerHTML="";
+    ENDCARD.classList.remove("show");
+    el.test.className="test"; el.test.textContent="Cognitive check armed during flight";
+    el.o2l.textContent="O₂ OFF"; el.clock.textContent="00:00";
+    setState("STANDBY");
+    el.start.disabled=false; el.mask.disabled=true; el.desc.disabled=true; el.reset.disabled=false;
+    STAGE.style.filter=""; el.tunnel.style.opacity=0;
+    render();
+  }
+
+  function start(){
+    reset();
+    S.running=true;
+    el.start.disabled=true; el.mask.disabled=false; el.desc.disabled=false;
+    setState("CRUISE · PRESSURISED");
+    log("Flight established at FL350. Cabin holding 8,000 ft.");
+    log("Decks: watch the cabin altitude. It is not the same as the aircraft.");
+  }
+
+  function decompress(){
+    if(S.decAt!==null||S.ended) return;
+    S.decAt=S.t;
+    el.mask.disabled=false;
+    setState("DECOMPRESSION");
+    log("!! EXPLOSIVE DECOMPRESSION — cabin altitude climbing to aircraft altitude.");
+    log("You have roughly 45 seconds of useful consciousness. Mask. Now.");
+  }
+
+  function donMask(){
+    if(S.ended||S.o2) return;
+    S.o2=true; S.maskAt=S.t; S.maskAlt=S.cabin;
+    el.o2l.textContent="O₂ ON"; el.mask.disabled=true;
+    log("100% oxygen mask on at "+Math.round(S.cabin/100)*100+" ft cabin, "+
+        (S.maskAt).toFixed(1)+" s after the event.");
+    if(S.maskAt>20) log("Late. Above 30 seconds you are already impaired, not deciding well.");
+    S.checkOpen=false; el.test.className="test"; el.test.textContent="Restored — mask on";
+  }
+
+  function descend(){
+    if(S.ended||S.descending) return;
+    S.descending=true; el.desc.disabled=true;
+    setState("EMERGENCY DESCENT");
+    log("Emergency descent initiated at "+DESCENT_FPM+" ft/min.");
+  }
+
+  function end(good, why){
+    S.ended=true; S.running=false;
+    el.mask.disabled=true; el.desc.disabled=true;
+    setState(good?"RECOVERED":"INCAPACITATED");
+    const v=el.verdict;
+    v.className="verdict show "+(good?"good":"bad");
+    const lines=[];
+    lines.push("<b>"+why+"</b>");
+    lines.push("Mask: "+(S.maskAt===null?"never":S.maskAt.toFixed(1)+" s"+
+      (S.maskAlt!==null?" at "+Math.round(S.maskAlt/100)*100+" ft":"")));
+    lines.push("Cognitive checks missed: "+S.missed+" of "+S.checks);
+    if(!good){
+      lines.push("Nothing you do after this point is a decision. At FL350 the window is 30 to 60 seconds; the mask takes two.");
+    } else {
+      lines.push("Correct order held: oxygen first, descent second. That is the whole drill.");
+    }
+    el.test.className="test"; el.test.textContent="Run complete — press Reset to fly again.";
+    if(good){
+      v.innerHTML=lines.join("<br>");
+      STAGE.style.filter="";
+      el.tunnel.style.opacity=0;
+    } else {
+      // leave the world degraded: this is what failure looks like
+      STAGE.style.filter="blur(2.6px) saturate(.25) brightness(.82)";
+      el.tunnel.style.opacity="1";
+      ENDMSG.innerHTML=lines.join("<br>");
+      ENDCARD.classList.add("show");
+    }
+    render();
+  }
+
+  function render(){
+    el.alt.textContent=Math.round(S.cabin).toLocaleString();
+    const pct=altToPct(S.cabin)*100;
+    el.needle.style.top=Math.max(0,Math.min(99,pct))+"%";
+    el.needle.className = S.cabin>14000?"red" : S.cabin>10000?"amber" : "";
+
+    const T=tucAt(S.cabin);
+    const left=(1-S.load)*T;
+    el.tuc.textContent = S.cabin<=TARGET_CABIN ? "∞" : (S.o2?"SAFE":Math.max(0,Math.round(left)));
+    el.tucbar.style.width = S.cabin<=TARGET_CABIN ? "100%" :
+      Math.max(0, Math.min(100,(1-S.load)*100))+"%";
+    el.o2l.textContent = S.o2?"O₂ ON":"O₂ OFF";
+    el.clock.textContent = String(Math.floor(S.t/60)).padStart(2,"0")+":"+
+      String(Math.floor(S.t%60)).padStart(2,"0");
+
+    // hypoxia visual: blur, desaturate, tunnel vision
+    const imp=Math.min(1,S.load);
+    if(imp>0.01){
+      STAGE.style.filter="blur("+(imp*3.2).toFixed(2)+"px) saturate("+
+        (1-imp*0.75).toFixed(2)+") brightness("+(1-imp*0.25).toFixed(2)+")";
+      el.tunnel.style.opacity=(imp*0.95).toFixed(2);
+    } else {
+      STAGE.style.filter=""; el.tunnel.style.opacity=0;
+    }
+  }
+
+  function tick(dt, rawDt){
+    S.t+=dt; S.real+=rawDt;
+
+    // aircraft / cabin altitude
+    if(S.decAt===null){
+      // pre-event, pressurised
+      S.cabin += (CRUISE_CABIN - S.cabin)*Math.min(1,dt*2);
+    } else if(S.t - S.decAt < 5){
+      // explosive phase: cabin catches up to aircraft over ~4 sim seconds
+      const f=Math.min(1,(S.t-S.decAt)/4);
+      S.cabin = CRUISE_CABIN + (AIRCRAFT_ALT-CRUISE_CABIN)*f;
+    } else {
+      if(S.descending){
+        S.aircraft = Math.max(TARGET_CABIN, S.aircraft - DESCENT_FPM/60*dt);
+      }
+      S.cabin += (S.aircraft - S.cabin)*Math.min(1,dt*1.2);
+    }
+
+    // hypoxia load
+    if(S.decAt!==null && !S.ended){
+      const T=tucAt(S.cabin);
+      if(!S.o2){
+        S.load += dt/T;
+      } else {
+        S.load = Math.max(0, S.load - dt/90);
+      }
+    }
+
+    if(S.cabin>14000) S.wentHigh=true;
+
+    // cognitive check (window measured in REAL seconds)
+    if(S.decAt!==null && !S.ended){
+      if(!S.checkOpen && S.t>S.nextCheck){
+        S.checkOpen=true; S.checkT=S.real;
+        el.test.className="test hot";
+        el.test.textContent="PRESS SPACE — NOW";
+        S.checks++;
+      } else if(S.checkOpen && S.real-S.checkT>2.4){
+        S.checkOpen=false; S.missed++;
+        el.test.className="test";
+        el.test.textContent="Missed. Concentration is the first thing to go.";
+        S.nextCheck=S.t+25;
+      }
+    }
+
+    if(S.load>=1 && !S.ended){
+      end(false,"You lost consciousness before you could act.");
+      return;
+    }
+    if(S.wentHigh && S.cabin<=TARGET_CABIN+200 && !S.ended){
+      end(true,"Cabin altitude below 10,000 ft. Breathable again.");
+      return;
+    }
+    render();
+  }
+
+  let last=performance.now();
+  function loop(now){
+    const raw=Math.min(0.1,(now-last)/1000); last=now;
+    if(S.running) tick(raw*ACCEL, raw);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  el.start.addEventListener("click", start);
+  el.mask.addEventListener("click", donMask);
+  el.desc.addEventListener("click", descend);
+  el.reset.addEventListener("click", reset);
+  document.getElementById("btnAgain").addEventListener("click", ()=>{ reset(); start(); });
+
+  document.addEventListener("keydown", e=>{
+    if(e.code==="Space" && S.checkOpen){
+      e.preventDefault();
+      S.checkOpen=false;
+      el.test.className="test"; el.test.textContent="Good. You still have hands.";
+      S.nextCheck=S.t+25;
+      return;
+    }
+    const k=e.key.toLowerCase();
+    if(k==="o" && !el.mask.disabled) donMask();
+    if(k==="d" && !el.desc.disabled) descend();
+    if(k==="f" && S.running && S.decAt===null) decompress();
+  });
+
+  // automatic decompression 8 seconds into the flight, so it is a surprise
+  setInterval(()=>{ if(S.running && S.decAt===null && S.t>8) decompress(); }, 120);
+
+  render();
+})();
+</script>
+</body>
+</html>

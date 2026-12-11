@@ -1,5 +1,9 @@
 # Hypoxia Trainer
 
+![The decompression run](shot-hypoxia.png)
+
+**Live: https://cosmicnoob80.github.io/hypoxia-trainer/**
+
 A one-page browser simulation of a rapid decompression at FL350, built to make one number
 physical: the roughly 45 seconds of useful consciousness you get before the mask stops being
 a decision.
